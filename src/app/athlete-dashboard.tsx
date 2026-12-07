@@ -9,6 +9,7 @@ import {
   Alert,
   TextInput,
   ActivityIndicator,
+  ScrollView,
 } from "react-native";
 
 import { useAuth } from "../contexts/AuthContext";
@@ -99,7 +100,12 @@ export default function AthleteDashboard() {
   }
 
   return (
-    <View style={styles.container}>
+    <ScrollView
+    style={styles.container}
+    contentContainerStyle={styles.content}
+    keyboardShouldPersistTaps="handled"
+    keyboardDismissMode="on-drag"
+    >
       <Text style={styles.title}>
         WELCOME TO FORGD
       </Text>
@@ -111,6 +117,16 @@ export default function AthleteDashboard() {
       <Text style={styles.email}>
         Signed in as: {user?.email ?? "No active session"}
       </Text>
+
+{/* FITNESS PROFILE BUTTON */}
+    <Pressable
+    style={styles.profileButton}
+    onPress={() => router.push("/athlete-onboarding")}
+    >
+    <Text style={styles.profileButtonText}>
+      MY FITNESS PROFILE
+    </Text>
+    </Pressable>
 
       {/* NEW: Join Coach button */}
       <Pressable
@@ -178,18 +194,23 @@ export default function AthleteDashboard() {
           SIGN OUT
         </Text>
       </Pressable>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    backgroundColor: "#080b0b",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 24,
-  },
+  flex: 1,
+  backgroundColor: "#080b0b",
+},
+
+content: {
+  flexGrow: 1,
+  justifyContent: "center",
+  alignItems: "center",
+  paddingHorizontal: 24,
+  paddingVertical: 60,
+},
 
   title: {
     color: "#ffffff",
@@ -211,6 +232,25 @@ const styles = StyleSheet.create({
     marginTop: 20,
     textAlign: "center",
   },
+
+profileButton: {
+  backgroundColor: "#111717",
+  borderWidth: 2,
+  borderColor: "#41e6b4",
+  borderRadius: 8,
+  paddingVertical: 16,
+  paddingHorizontal: 40,
+  marginTop: 32,
+  alignItems: "center",
+},
+
+profileButtonText: {
+  color: "#41e6b4",
+  fontSize: 14,
+  fontWeight: "bold",
+  letterSpacing: 1,
+},
+
 
   joinButton: {
     backgroundColor: "#41e6b4",
