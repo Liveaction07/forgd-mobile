@@ -171,63 +171,81 @@ export default function CoachDashboard() {
         Signed in as: {user?.email ?? "No active session"}
       </Text>
 
-      {/* NEW: ATHLETE ROSTER */}
-      <View style={styles.rosterContainer}>
-        <View style={styles.rosterHeader}>
-          <Text style={styles.rosterTitle}>
-            MY ATHLETES ({athletes.length})
-          </Text>
+      
+{/* ATHLETE ROSTER */}
+<View style={styles.rosterContainer}>
+  <View style={styles.rosterHeader}>
+    <Text style={styles.rosterTitle}>
+      MY ATHLETES ({athletes.length})
+    </Text>
 
-          <Pressable
-            onPress={fetchAthletes}
-            disabled={loadingAthletes}
-          >
-            <Text style={styles.refreshText}>
-              REFRESH
-            </Text>
-          </Pressable>
+    <Pressable
+      onPress={fetchAthletes}
+      disabled={loadingAthletes}
+    >
+      <Text style={styles.refreshText}>
+        REFRESH
+      </Text>
+    </Pressable>
+  </View>
+
+  {loadingAthletes ? (
+    <ActivityIndicator
+      color="#41e6b4"
+      style={styles.rosterLoader}
+    />
+  ) : rosterError ? (
+    <Text style={styles.errorText}>
+      {rosterError}
+    </Text>
+  ) : athletes.length === 0 ? (
+    <Text style={styles.emptyText}>
+      No athletes connected yet.
+    </Text>
+  ) : (
+    athletes.map((athlete) => (
+      <Pressable
+        key={athlete.id}
+        style={styles.athleteCard}
+        onPress={() =>
+          router.push({
+            pathname: "/coach-athlete/[athleteId]",
+            params: {
+              athleteId: athlete.id,
+            },
+          })
+        }
+        accessibilityRole="button"
+        accessibilityLabel={`View ${
+          athlete.full_name || "athlete"
+        } profile`}
+      >
+        <View style={styles.athleteAvatar}>
+          <Text style={styles.avatarText}>
+            {(athlete.full_name || "A")
+              .charAt(0)
+              .toUpperCase()}
+          </Text>
         </View>
 
-        {loadingAthletes ? (
-          <ActivityIndicator
-            color="#41e6b4"
-            style={styles.rosterLoader}
-          />
-        ) : rosterError ? (
-          <Text style={styles.errorText}>
-            {rosterError}
+        <View style={styles.athleteInfo}>
+          <Text style={styles.athleteName}>
+            {athlete.full_name || "Unnamed Athlete"}
           </Text>
-        ) : athletes.length === 0 ? (
-          <Text style={styles.emptyText}>
-            No athletes connected yet.
+
+          <Text style={styles.athleteStatus}>
+            {athlete.status.toUpperCase()}
           </Text>
-        ) : (
-          athletes.map((athlete) => (
-            <View
-              key={athlete.id}
-              style={styles.athleteCard}
-            >
-              <View style={styles.athleteAvatar}>
-                <Text style={styles.avatarText}>
-                  {(athlete.full_name || "A")
-                    .charAt(0)
-                    .toUpperCase()}
-                </Text>
-              </View>
+        </View>
 
-              <View style={styles.athleteInfo}>
-                <Text style={styles.athleteName}>
-                  {athlete.full_name || "Unnamed Athlete"}
-                </Text>
+        <Text style={styles.athleteArrow}>
+          ›
+        </Text>
+      </Pressable>
+    ))
+  )}
+</View>
 
-                <Text style={styles.athleteStatus}>
-                  {athlete.status.toUpperCase()}
-                </Text>
-              </View>
-            </View>
-          ))
-        )}
-      </View>
 
       {/* EXISTING INVITE ATHLETE BUTTON */}
       <Pressable
@@ -425,4 +443,11 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     letterSpacing: 1,
   },
+
+  athleteArrow: {
+  color: "#41e6b4",
+  fontSize: 28,
+  fontWeight: "bold",
+  marginLeft: 12,
+},
 });
