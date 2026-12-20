@@ -1,18 +1,17 @@
-
-import { useRouter, useFocusEffect } from "expo-router";
-import { useState, useCallback } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
-  Pressable,
-  Alert,
-  ScrollView,
-  ActivityIndicator,
 } from "react-native";
 
-import { supabase } from "../lib/supabase";
 import { useAuth } from "../contexts/AuthContext";
+import { supabase } from "../lib/supabase";
 
 type Athlete = {
   id: string;
@@ -43,12 +42,11 @@ export default function CoachDashboard() {
 
     try {
       // Step A: Retrieve active relationships
-      const { data: connections, error: connectionsError } =
-        await supabase
-          .from("coach_athletes")
-          .select("athlete_id, status")
-          .eq("coach_id", user.id)
-          .eq("status", "active");
+      const { data: connections, error: connectionsError } = await supabase
+        .from("coach_athletes")
+        .select("athlete_id, status")
+        .eq("coach_id", user.id)
+        .eq("status", "active");
 
       if (connectionsError) throw connectionsError;
 
@@ -58,23 +56,18 @@ export default function CoachDashboard() {
       }
 
       // Step B: Retrieve associated athlete profiles
-      const athleteIds = connections.map(
-        (connection) => connection.athlete_id
-      );
+      const athleteIds = connections.map((connection) => connection.athlete_id);
 
-      const { data: profiles, error: profilesError } =
-        await supabase
-          .from("profiles")
-          .select("id, full_name")
-          .in("id", athleteIds);
+      const { data: profiles, error: profilesError } = await supabase
+        .from("profiles")
+        .select("id, full_name")
+        .in("id", athleteIds);
 
       if (profilesError) throw profilesError;
 
       // Step C: Build the roster
       const roster: Athlete[] = connections.map((connection) => {
-        const profile = profiles?.find(
-          (p) => p.id === connection.athlete_id
-        );
+        const profile = profiles?.find((p) => p.id === connection.athlete_id);
 
         return {
           id: connection.athlete_id,
@@ -97,7 +90,7 @@ export default function CoachDashboard() {
   useFocusEffect(
     useCallback(() => {
       fetchAthletes();
-    }, [fetchAthletes])
+    }, [fetchAthletes]),
   );
 
   // Existing logout functionality
@@ -106,10 +99,7 @@ export default function CoachDashboard() {
       await signOut();
       router.replace("/login");
     } catch (error) {
-      Alert.alert(
-        "Logout Failed",
-        "Unable to sign out. Please try again."
-      );
+      Alert.alert("Logout Failed", "Unable to sign out. Please try again.");
     }
   }
 
@@ -120,22 +110,20 @@ export default function CoachDashboard() {
     setCreatingInvite(true);
 
     try {
-      const { data, error } = await supabase.rpc(
-        "create_coach_invitation"
-      );
+      const { data, error } = await supabase.rpc("create_coach_invitation");
 
       if (error) throw error;
 
       Alert.alert(
         "Athlete Invitation",
-        `Share this code with your athlete:\n\n${data}`
+        `Share this code with your athlete:\n\n${data}`,
       );
     } catch (error) {
       console.error("Invitation error:", error);
 
       Alert.alert(
         "Invitation Failed",
-        "Unable to generate an invitation code."
+        "Unable to generate an invitation code.",
       );
     } finally {
       setCreatingInvite(false);
@@ -146,9 +134,7 @@ export default function CoachDashboard() {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator color="#41e6b4" size="large" />
-        <Text style={styles.subtitle}>
-          Loading your account...
-        </Text>
+        <Text style={styles.subtitle}>Loading your account...</Text>
       </View>
     );
   }
@@ -159,120 +145,98 @@ export default function CoachDashboard() {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={styles.title}>
-        WELCOME TO FORGD
-      </Text>
+      <Text style={styles.title}>WELCOME TO FORGD</Text>
 
-      <Text style={styles.subtitle}>
-        COACH DASHBOARD
-      </Text>
+      <Text style={styles.subtitle}>COACH DASHBOARD</Text>
 
       <Text style={styles.email}>
         Signed in as: {user?.email ?? "No active session"}
       </Text>
 
-      
-{/* ATHLETE ROSTER */}
-<View style={styles.rosterContainer}>
-  <View style={styles.rosterHeader}>
-    <Text style={styles.rosterTitle}>
-      MY ATHLETES ({athletes.length})
-    </Text>
+      {/* ATHLETE ROSTER */}
+      <View style={styles.rosterContainer}>
+        <View style={styles.rosterHeader}>
+          <Text style={styles.rosterTitle}>
+            MY ATHLETES ({athletes.length})
+          </Text>
 
-    <Pressable
-      onPress={fetchAthletes}
-      disabled={loadingAthletes}
-    >
-      <Text style={styles.refreshText}>
-        REFRESH
-      </Text>
-    </Pressable>
-  </View>
+          <Pressable onPress={fetchAthletes} disabled={loadingAthletes}>
+            <Text style={styles.refreshText}>REFRESH</Text>
+          </Pressable>
+        </View>
 
-  {loadingAthletes ? (
-    <ActivityIndicator
-      color="#41e6b4"
-      style={styles.rosterLoader}
-    />
-  ) : rosterError ? (
-    <Text style={styles.errorText}>
-      {rosterError}
-    </Text>
-  ) : athletes.length === 0 ? (
-    <Text style={styles.emptyText}>
-      No athletes connected yet.
-    </Text>
-  ) : (
-    athletes.map((athlete) => (
+        {loadingAthletes ? (
+          <ActivityIndicator color="#41e6b4" style={styles.rosterLoader} />
+        ) : rosterError ? (
+          <Text style={styles.errorText}>{rosterError}</Text>
+        ) : athletes.length === 0 ? (
+          <Text style={styles.emptyText}>No athletes connected yet.</Text>
+        ) : (
+          athletes.map((athlete) => (
+            <Pressable
+              key={athlete.id}
+              style={styles.athleteCard}
+              onPress={() =>
+                router.push({
+                  pathname: "/coach-athlete/[athleteId]",
+                  params: {
+                    athleteId: athlete.id,
+                  },
+                })
+              }
+              accessibilityRole="button"
+              accessibilityLabel={`View ${
+                athlete.full_name || "athlete"
+              } profile`}
+            >
+              <View style={styles.athleteAvatar}>
+                <Text style={styles.avatarText}>
+                  {(athlete.full_name || "A").charAt(0).toUpperCase()}
+                </Text>
+              </View>
+
+              <View style={styles.athleteInfo}>
+                <Text style={styles.athleteName}>
+                  {athlete.full_name || "Unnamed Athlete"}
+                </Text>
+
+                <Text style={styles.athleteStatus}>
+                  {athlete.status.toUpperCase()}
+                </Text>
+              </View>
+
+              <Text style={styles.athleteArrow}>›</Text>
+            </Pressable>
+          ))
+        )}
+      </View>
+
+      {/* EXERCISE LIBRARY BUTTON */}
       <Pressable
-        key={athlete.id}
-        style={styles.athleteCard}
-        onPress={() =>
-          router.push({
-            pathname: "/coach-athlete/[athleteId]",
-            params: {
-              athleteId: athlete.id,
-            },
-          })
-        }
+        style={styles.libraryButton}
+        onPress={() => router.push("/coach/exercises")}
         accessibilityRole="button"
-        accessibilityLabel={`View ${
-          athlete.full_name || "athlete"
-        } profile`}
+        accessibilityLabel="Open Exercise Library"
       >
-        <View style={styles.athleteAvatar}>
-          <Text style={styles.avatarText}>
-            {(athlete.full_name || "A")
-              .charAt(0)
-              .toUpperCase()}
-          </Text>
-        </View>
-
-        <View style={styles.athleteInfo}>
-          <Text style={styles.athleteName}>
-            {athlete.full_name || "Unnamed Athlete"}
-          </Text>
-
-          <Text style={styles.athleteStatus}>
-            {athlete.status.toUpperCase()}
-          </Text>
-        </View>
-
-        <Text style={styles.athleteArrow}>
-          ›
-        </Text>
+        <Text style={styles.libraryButtonText}>EXERCISE LIBRARY</Text>
       </Pressable>
-    ))
-  )}
-</View>
-
 
       {/* EXISTING INVITE ATHLETE BUTTON */}
       <Pressable
-        style={[
-          styles.inviteButton,
-          creatingInvite && styles.disabledButton,
-        ]}
+        style={[styles.inviteButton, creatingInvite && styles.disabledButton]}
         disabled={creatingInvite}
         onPress={handleInviteAthlete}
       >
         {creatingInvite ? (
           <ActivityIndicator color="#080b0b" />
         ) : (
-          <Text style={styles.inviteButtonText}>
-            + INVITE ATHLETE
-          </Text>
+          <Text style={styles.inviteButtonText}>+ INVITE ATHLETE</Text>
         )}
       </Pressable>
 
       {/* EXISTING LOGOUT BUTTON */}
-      <Pressable
-        style={styles.logoutButton}
-        onPress={handleLogout}
-      >
-        <Text style={styles.logoutButtonText}>
-          SIGN OUT
-        </Text>
+      <Pressable style={styles.logoutButton} onPress={handleLogout}>
+        <Text style={styles.logoutButtonText}>SIGN OUT</Text>
       </Pressable>
     </ScrollView>
   );
@@ -405,6 +369,25 @@ const styles = StyleSheet.create({
     marginVertical: 24,
   },
 
+  libraryButton: {
+    backgroundColor: "#111717",
+    borderWidth: 2,
+    borderColor: "#41e6b4",
+    borderRadius: 8,
+    paddingVertical: 16,
+    paddingHorizontal: 40,
+    marginTop: 24,
+    alignItems: "center",
+    width: "100%",
+  },
+
+  libraryButtonText: {
+    color: "#41e6b4",
+    fontSize: 14,
+    fontWeight: "bold",
+    letterSpacing: 1,
+  },
+
   inviteButton: {
     backgroundColor: "#41e6b4",
     borderRadius: 8,
@@ -445,9 +428,9 @@ const styles = StyleSheet.create({
   },
 
   athleteArrow: {
-  color: "#41e6b4",
-  fontSize: 28,
-  fontWeight: "bold",
-  marginLeft: 12,
-},
+    color: "#41e6b4",
+    fontSize: 28,
+    fontWeight: "bold",
+    marginLeft: 12,
+  },
 });
