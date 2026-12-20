@@ -221,6 +221,16 @@ export default function CoachDashboard() {
         <Text style={styles.libraryButtonText}>EXERCISE LIBRARY</Text>
       </Pressable>
 
+      {/* WORKOUT PROGRAMS BUTTON */}
+      <Pressable
+        style={styles.libraryButton}
+        onPress={() => router.push("./coach/programs")}
+        accessibilityRole="button"
+        accessibilityLabel="Open Workout Programs"
+      >
+        <Text style={styles.libraryButtonText}>WORKOUT PROGRAMS</Text>
+      </Pressable>
+
       {/* EXISTING INVITE ATHLETE BUTTON */}
       <Pressable
         style={[styles.inviteButton, creatingInvite && styles.disabledButton]}
