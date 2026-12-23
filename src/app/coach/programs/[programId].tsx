@@ -312,7 +312,18 @@ export default function ProgramDetailsScreen() {
         <Text style={styles.emptyText}>No workout days added yet.</Text>
       ) : (
         workoutDays.map((workoutDay) => (
-          <View key={workoutDay.id} style={styles.dayCard}>
+          <Pressable
+            key={workoutDay.id}
+            style={styles.dayCard}
+            onPress={() =>
+              router.push({
+                pathname: "/coach/programs/workout/[workoutDayId]",
+                params: { workoutDayId: workoutDay.id },
+              })
+            }
+            accessibilityRole="button"
+            accessibilityLabel={`Open ${workoutDay.title}`}
+          >
             <Text style={styles.dayLabel}>
               WEEK {workoutDay.week_number} · DAY {workoutDay.day_number}
             </Text>
@@ -323,8 +334,8 @@ export default function ProgramDetailsScreen() {
               <Text style={styles.dayNotes}>{workoutDay.notes}</Text>
             )}
 
-            <Text style={styles.comingSoon}>Adding exercises comes next</Text>
-          </View>
+            <Text style={styles.comingSoon}>TAP TO VIEW EXERCISES →</Text>
+          </Pressable>
         ))
       )}
     </ScrollView>
