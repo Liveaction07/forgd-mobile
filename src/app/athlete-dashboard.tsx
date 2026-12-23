@@ -1,15 +1,14 @@
-
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
   StyleSheet,
   Text,
-  View,
-  Pressable,
-  Alert,
   TextInput,
-  ActivityIndicator,
-  ScrollView,
+  View,
 } from "react-native";
 
 import { useAuth } from "../contexts/AuthContext";
@@ -35,10 +34,7 @@ export default function AthleteDashboard() {
       await signOut();
       router.replace("/login");
     } catch (error) {
-      Alert.alert(
-        "Logout Failed",
-        "Unable to sign out. Please try again."
-      );
+      Alert.alert("Logout Failed", "Unable to sign out. Please try again.");
     }
   }
 
@@ -47,10 +43,7 @@ export default function AthleteDashboard() {
     const code = inviteCode.trim().toLowerCase();
 
     if (!code) {
-      Alert.alert(
-        "Missing Code",
-        "Please enter your coach's invitation code."
-      );
+      Alert.alert("Missing Code", "Please enter your coach's invitation code.");
       return;
     }
 
@@ -60,12 +53,9 @@ export default function AthleteDashboard() {
     setMessage("");
 
     try {
-      const { error } = await supabase.rpc(
-        "redeem_coach_invitation",
-        {
-          p_invite_code: code,
-        }
-      );
+      const { error } = await supabase.rpc("redeem_coach_invitation", {
+        p_invite_code: code,
+      });
 
       if (error) throw error;
 
@@ -73,16 +63,13 @@ export default function AthleteDashboard() {
       setInviteCode("");
       setShowInviteInput(false);
 
-      Alert.alert(
-        "Success!",
-        "You have successfully joined your coach."
-      );
+      Alert.alert("Success!", "You have successfully joined your coach.");
     } catch (error) {
       console.error("Join coach error:", error);
 
       Alert.alert(
         "Unable to Join Coach",
-        "The code may be invalid, expired, or already used."
+        "The code may be invalid, expired, or already used.",
       );
     } finally {
       setJoining(false);
@@ -92,41 +79,43 @@ export default function AthleteDashboard() {
   if (loading) {
     return (
       <View style={styles.container}>
-        <Text style={styles.subtitle}>
-          Loading your account...
-        </Text>
+        <Text style={styles.subtitle}>Loading your account...</Text>
       </View>
     );
   }
 
   return (
     <ScrollView
-    style={styles.container}
-    contentContainerStyle={styles.content}
-    keyboardShouldPersistTaps="handled"
-    keyboardDismissMode="on-drag"
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
     >
-      <Text style={styles.title}>
-        WELCOME TO FORGD
-      </Text>
+      <Text style={styles.title}>WELCOME TO FORGD</Text>
 
-      <Text style={styles.subtitle}>
-        ATHLETE DASHBOARD
-      </Text>
+      <Text style={styles.subtitle}>ATHLETE DASHBOARD</Text>
 
       <Text style={styles.email}>
         Signed in as: {user?.email ?? "No active session"}
       </Text>
 
-{/* FITNESS PROFILE BUTTON */}
-    <Pressable
-    style={styles.profileButton}
-    onPress={() => router.push("/athlete-onboarding")}
-    >
-    <Text style={styles.profileButtonText}>
-      MY FITNESS PROFILE
-    </Text>
-    </Pressable>
+      {/* FITNESS PROFILE BUTTON */}
+      <Pressable
+        style={styles.profileButton}
+        onPress={() => router.push("/athlete-onboarding")}
+      >
+        <Text style={styles.profileButtonText}>MY FITNESS PROFILE</Text>
+      </Pressable>
+
+      {/* MY PROGRAMS BUTTON */}
+      <Pressable
+        style={styles.profileButton}
+        onPress={() => router.push("/athlete/programs")}
+        accessibilityRole="button"
+        accessibilityLabel="Open my programs"
+      >
+        <Text style={styles.profileButtonText}>MY PROGRAMS</Text>
+      </Pressable>
 
       {/* NEW: Join Coach button */}
       <Pressable
@@ -137,17 +126,13 @@ export default function AthleteDashboard() {
           setMessage("");
         }}
       >
-        <Text style={styles.joinButtonText}>
-          + JOIN COACH
-        </Text>
+        <Text style={styles.joinButtonText}>+ JOIN COACH</Text>
       </Pressable>
 
       {/* NEW: Invitation code input */}
       {showInviteInput && (
         <View style={styles.inviteContainer}>
-          <Text style={styles.inputLabel}>
-            ENTER INVITATION CODE
-          </Text>
+          <Text style={styles.inputLabel}>ENTER INVITATION CODE</Text>
 
           <TextInput
             style={styles.input}
@@ -161,38 +146,24 @@ export default function AthleteDashboard() {
           />
 
           <Pressable
-            style={[
-              styles.submitButton,
-              joining && styles.disabledButton,
-            ]}
+            style={[styles.submitButton, joining && styles.disabledButton]}
             onPress={handleJoinCoach}
             disabled={joining}
           >
             {joining ? (
               <ActivityIndicator color="#080b0b" />
             ) : (
-              <Text style={styles.submitButtonText}>
-                CONNECT TO COACH
-              </Text>
+              <Text style={styles.submitButtonText}>CONNECT TO COACH</Text>
             )}
           </Pressable>
         </View>
       )}
 
-      {!!message && (
-        <Text style={styles.successText}>
-          {message}
-        </Text>
-      )}
+      {!!message && <Text style={styles.successText}>{message}</Text>}
 
       {/* Existing logout button */}
-      <Pressable
-        style={styles.logoutButton}
-        onPress={handleLogout}
-      >
-        <Text style={styles.logoutButtonText}>
-          SIGN OUT
-        </Text>
+      <Pressable style={styles.logoutButton} onPress={handleLogout}>
+        <Text style={styles.logoutButtonText}>SIGN OUT</Text>
       </Pressable>
     </ScrollView>
   );
@@ -200,17 +171,17 @@ export default function AthleteDashboard() {
 
 const styles = StyleSheet.create({
   container: {
-  flex: 1,
-  backgroundColor: "#080b0b",
-},
+    flex: 1,
+    backgroundColor: "#080b0b",
+  },
 
-content: {
-  flexGrow: 1,
-  justifyContent: "center",
-  alignItems: "center",
-  paddingHorizontal: 24,
-  paddingVertical: 60,
-},
+  content: {
+    flexGrow: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 24,
+    paddingVertical: 60,
+  },
 
   title: {
     color: "#ffffff",
@@ -233,24 +204,23 @@ content: {
     textAlign: "center",
   },
 
-profileButton: {
-  backgroundColor: "#111717",
-  borderWidth: 2,
-  borderColor: "#41e6b4",
-  borderRadius: 8,
-  paddingVertical: 16,
-  paddingHorizontal: 40,
-  marginTop: 32,
-  alignItems: "center",
-},
+  profileButton: {
+    backgroundColor: "#111717",
+    borderWidth: 2,
+    borderColor: "#41e6b4",
+    borderRadius: 8,
+    paddingVertical: 16,
+    paddingHorizontal: 40,
+    marginTop: 32,
+    alignItems: "center",
+  },
 
-profileButtonText: {
-  color: "#41e6b4",
-  fontSize: 14,
-  fontWeight: "bold",
-  letterSpacing: 1,
-},
-
+  profileButtonText: {
+    color: "#41e6b4",
+    fontSize: 14,
+    fontWeight: "bold",
+    letterSpacing: 1,
+  },
 
   joinButton: {
     backgroundColor: "#41e6b4",
