@@ -1,14 +1,14 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 
 import { useAuth } from "../../../contexts/AuthContext";
@@ -233,6 +233,20 @@ export default function ProgramDetailsScreen() {
       {!!program.description && (
         <Text style={styles.description}>{program.description}</Text>
       )}
+
+      {/* ASSIGN PROGRAM BUTTON */}
+      <Pressable
+        style={styles.assignButton}
+        onPress={() =>
+          router.push({
+            pathname: "/coach/programs/assign/[programId]",
+            params: { programId: program.id },
+          })
+        }
+        accessibilityRole="button"
+      >
+        <Text style={styles.assignButtonText}>ASSIGN PROGRAM</Text>
+      </Pressable>
 
       <Pressable
         style={styles.addButton}
@@ -482,5 +496,19 @@ const styles = StyleSheet.create({
     color: "#999999",
     textAlign: "center",
     marginTop: 24,
+  },
+
+  assignButton: {
+    borderWidth: 2,
+    borderColor: "#41e6b4",
+    borderRadius: 9,
+    padding: 16,
+    alignItems: "center",
+    marginTop: 28,
+  },
+
+  assignButtonText: {
+    color: "#41e6b4",
+    fontWeight: "bold",
   },
 });
