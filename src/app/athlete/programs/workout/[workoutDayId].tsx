@@ -1,14 +1,15 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    Modal,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
+  ActivityIndicator,
+  Alert,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 
 import { useVideoPlayer, VideoView } from "expo-video";
@@ -17,10 +18,16 @@ import { supabase } from "../../../../lib/supabase";
 
 type WorkoutDay = {
   id: string;
+  program_id: string;
   title: string;
   week_number: number;
   day_number: number;
   notes: string | null;
+};
+type WorkoutCompletion = {
+  id: string;
+  notes: string | null;
+  completed_at: string;
 };
 
 type WorkoutExercise = {
@@ -98,6 +105,9 @@ export default function AthleteWorkoutDay() {
     url: string;
     exerciseName: string;
   } | null>(null);
+  const [completionNotes, setCompletionNotes] = useState("");
+  const [completing, setCompleting] = useState(false);
+  const [completions, setCompletions] = useState<WorkoutCompletion[]>([]);
 
   const [loadingVideoId, setLoadingVideoId] = useState<string | null>(null);
   async function handleWatchTutorial(
@@ -174,7 +184,7 @@ export default function AthleteWorkoutDay() {
       // RLS restricts this to an assigned workout day.
       const { data: dayData, error: dayError } = await supabase
         .from("workout_days")
-        .select("id, title, week_number, day_number, notes")
+        .select("id, program_id,title, week_number, day_number, notes")
         .eq("id", workoutDayId)
         .maybeSingle();
 
@@ -221,9 +231,21 @@ export default function AthleteWorkoutDay() {
         }
       }
 
+      // Load this athlete's previous completions for this workout.
+      const { data: completionData, error: historyError } = await supabase
+        .from("workout_completions")
+        .select("id, notes, completed_at")
+        .eq("athlete_id", user.id)
+        .eq("workout_day_id", workoutDayId)
+        .order("completed_at", { ascending: false })
+        .limit(20);
+
+      if (historyError) throw historyError;
+
       setDay(dayData);
       setExercises(exerciseRows);
       setLibrary(libraryRows);
+      setCompletions(completionData ?? []);
     } catch (error) {
       console.error("Load athlete workout error:", error);
       setDay(null);
@@ -240,6 +262,62 @@ export default function AthleteWorkoutDay() {
       loadWorkout();
     }, [loadWorkout]),
   );
+  async function handleCompleteWorkout() {
+    if (!user?.id || !day || completing) return;
+
+    setCompleting(true);
+
+    try {
+      // Find this athlete's assignment for the workout's program.
+      const { data: assignment, error: assignmentError } = await supabase
+        .from("program_assignments")
+        .select("id")
+        .eq("program_id", day.program_id)
+        .eq("athlete_id", user.id)
+        .maybeSingle();
+
+      if (assignmentError) throw assignmentError;
+
+      if (!assignment) {
+        Alert.alert(
+          "Assignment Not Found",
+          "This program may no longer be assigned to you.",
+        );
+        return;
+      }
+
+      // Record the completion. Supabase checks the assignment,
+      // workout, athlete, and active coaching relationship.
+      const { error: completionError } = await supabase
+        .from("workout_completions")
+        .insert({
+          assignment_id: assignment.id,
+          workout_day_id: day.id,
+          athlete_id: user.id,
+          notes: completionNotes.trim() || null,
+        });
+
+      if (completionError) throw completionError;
+
+      setCompletionNotes("");
+
+      await loadWorkout();
+
+      Alert.alert(
+        "Workout Complete!",
+        "Your workout completion has been recorded.",
+      );
+    } catch (error) {
+      console.error("Complete workout error:", error);
+
+      Alert.alert(
+        "Unable to Complete Workout",
+        "Please check your connection and try again.",
+      );
+    } finally {
+      setCompleting(false);
+    }
+  }
 
   if (authLoading || loading) {
     return (
@@ -363,6 +441,65 @@ export default function AthleteWorkoutDay() {
           );
         })
       )}
+      {/* COMPLETE WORKOUT */}
+      <View style={styles.completionContainer}>
+        <Text style={styles.completionTitle}>FINISH WORKOUT</Text>
+
+        <Text style={styles.completionLabel}>
+          Add a note for your coach (optional)
+        </Text>
+
+        <TextInput
+          style={styles.completionInput}
+          value={completionNotes}
+          onChangeText={setCompletionNotes}
+          placeholder="How did the workout go?"
+          placeholderTextColor="#777777"
+          multiline
+          textAlignVertical="top"
+          maxLength={1000}
+          editable={!completing}
+        />
+
+        <Pressable
+          style={[
+            styles.completeButton,
+            completing && styles.completeButtonDisabled,
+          ]}
+          onPress={handleCompleteWorkout}
+          disabled={completing}
+          accessibilityRole="button"
+          accessibilityLabel="Complete workout"
+        >
+          {completing ? (
+            <ActivityIndicator color="#080b0b" />
+          ) : (
+            <Text style={styles.completeButtonText}>COMPLETE WORKOUT</Text>
+          )}
+        </Pressable>
+      </View>
+      {/* WORKOUT COMPLETION HISTORY */}
+      <View style={styles.historyContainer}>
+        <Text style={styles.historyTitle}>WORKOUT HISTORY</Text>
+
+        {completions.length === 0 ? (
+          <Text style={styles.historyEmpty}>
+            You haven't completed this workout yet.
+          </Text>
+        ) : (
+          completions.map((completion) => (
+            <View key={completion.id} style={styles.historyCard}>
+              <Text style={styles.historyDate}>
+                {new Date(completion.completed_at).toLocaleString()}
+              </Text>
+
+              <Text style={styles.historyNotes}>
+                {completion.notes || "No notes for this completion."}
+              </Text>
+            </View>
+          ))
+        )}
+      </View>
       {playingVideo && (
         <TutorialPlayer
           videoUrl={playingVideo.url}
@@ -507,5 +644,90 @@ const styles = StyleSheet.create({
     width: "100%",
     height: 300,
     backgroundColor: "#000000",
+  },
+  completionContainer: {
+    backgroundColor: "#111717",
+    borderWidth: 1,
+    borderColor: "#293232",
+    borderRadius: 12,
+    padding: 18,
+    marginTop: 28,
+  },
+
+  completionTitle: {
+    color: "#ffffff",
+    fontSize: 18,
+    fontWeight: "bold",
+  },
+
+  completionLabel: {
+    color: "#aab7b1",
+    fontSize: 14,
+    marginTop: 16,
+    marginBottom: 8,
+  },
+
+  completionInput: {
+    backgroundColor: "#080b0b",
+    borderWidth: 1,
+    borderColor: "#293232",
+    borderRadius: 8,
+    padding: 14,
+    color: "#ffffff",
+    minHeight: 100,
+  },
+
+  completeButton: {
+    backgroundColor: "#41e6b4",
+    borderRadius: 8,
+    padding: 16,
+    alignItems: "center",
+    marginTop: 18,
+  },
+
+  completeButtonText: {
+    color: "#080b0b",
+    fontWeight: "bold",
+    letterSpacing: 1,
+  },
+
+  completeButtonDisabled: {
+    opacity: 0.5,
+  },
+  historyContainer: {
+    marginTop: 32,
+  },
+
+  historyTitle: {
+    color: "#ffffff",
+    fontSize: 18,
+    fontWeight: "bold",
+    marginBottom: 14,
+  },
+
+  historyEmpty: {
+    color: "#999999",
+    fontSize: 14,
+  },
+
+  historyCard: {
+    backgroundColor: "#111717",
+    borderWidth: 1,
+    borderColor: "#293232",
+    borderRadius: 10,
+    padding: 16,
+    marginBottom: 10,
+  },
+
+  historyDate: {
+    color: "#41e6b4",
+    fontSize: 13,
+    fontWeight: "bold",
+  },
+
+  historyNotes: {
+    color: "#ffffff",
+    fontSize: 14,
+    marginTop: 8,
   },
 });
