@@ -1,17 +1,16 @@
-
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
-  View,
-  Text,
-  StyleSheet,
+  ActivityIndicator,
   Pressable,
   ScrollView,
-  ActivityIndicator,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
 
-import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../contexts/AuthContext";
+import { supabase } from "../../lib/supabase";
 
 type AthleteProfile = {
   id: string;
@@ -32,8 +31,7 @@ export default function CoachAthleteProfile() {
 
   const { user, loading: authLoading } = useAuth();
 
-  const [athlete, setAthlete] =
-    useState<AthleteProfile | null>(null);
+  const [athlete, setAthlete] = useState<AthleteProfile | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
@@ -58,71 +56,64 @@ export default function CoachAthleteProfile() {
 
       try {
         // Verify the coach has an active connection
-        const { data: relationship, error: relationshipError } =
-          await supabase
-            .from("coach_athletes")
-            .select("athlete_id, status")
-            .eq("coach_id", user.id)
-            .eq("athlete_id", athleteId)
-            .eq("status", "active")
-            .maybeSingle();
+        const { data: relationship, error: relationshipError } = await supabase
+          .from("coach_athletes")
+          .select("athlete_id, status")
+          .eq("coach_id", user.id)
+          .eq("athlete_id", athleteId)
+          .eq("status", "active")
+          .maybeSingle();
 
         if (relationshipError) throw relationshipError;
 
         if (!relationship) {
           throw new Error(
-            "You do not have an active connection with this athlete."
+            "You do not have an active connection with this athlete.",
           );
         }
 
         // Get the connected athlete's profile
-        const { data: profile, error: profileError } =
-          await supabase
-            .from("profiles")
-            .select("id, full_name")
-            .eq("id", athleteId)
-            .single();
+        const { data: profile, error: profileError } = await supabase
+          .from("profiles")
+          .select("id, full_name")
+          .eq("id", athleteId)
+          .single();
 
         if (profileError) throw profileError;
 
-        
-if (profileError) throw profileError;
+        if (profileError) throw profileError;
 
-// Retrieve the athlete's saved fitness details
-const { data: details, error: detailsError } =
-  await supabase
-    .from("athlete_details")
-    .select(
-      "primary_goal, experience_level, training_days_per_week, preferred_training_style, additional_notes"
-    )
-    .eq("athlete_id", athleteId)
-    .maybeSingle();
+        // Retrieve the athlete's saved fitness details
+        const { data: details, error: detailsError } = await supabase
+          .from("athlete_details")
+          .select(
+            "primary_goal, experience_level, training_days_per_week, preferred_training_style, additional_notes",
+          )
+          .eq("athlete_id", athleteId)
+          .maybeSingle();
 
-if (detailsError) throw detailsError;
+        if (detailsError) throw detailsError;
 
-// Combine account information and fitness details
-if (active) {
-  setAthlete({
-    id: profile.id,
-    full_name: profile.full_name,
-    status: relationship.status,
+        // Combine account information and fitness details
+        if (active) {
+          setAthlete({
+            id: profile.id,
+            full_name: profile.full_name,
+            status: relationship.status,
 
-    primary_goal: details?.primary_goal ?? null,
-    experience_level: details?.experience_level ?? null,
-    training_days_per_week:
-      details?.training_days_per_week ?? null,
-    preferred_training_style:
-      details?.preferred_training_style ?? null,
-    additional_notes: details?.additional_notes ?? null,
-  });
-}
-
+            primary_goal: details?.primary_goal ?? null,
+            experience_level: details?.experience_level ?? null,
+            training_days_per_week: details?.training_days_per_week ?? null,
+            preferred_training_style: details?.preferred_training_style ?? null,
+            additional_notes: details?.additional_notes ?? null,
+          });
+        }
       } catch (error) {
         console.error("Athlete profile error:", error);
 
         if (active) {
           setErrorMessage(
-            "Unable to load this athlete. Check your connection or permissions."
+            "Unable to load this athlete. Check your connection or permissions.",
           );
         }
       } finally {
@@ -141,9 +132,7 @@ if (active) {
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" color="#41e6b4" />
-        <Text style={styles.subtitle}>
-          Loading athlete...
-        </Text>
+        <Text style={styles.subtitle}>Loading athlete...</Text>
       </View>
     );
   }
@@ -156,38 +145,24 @@ if (active) {
         </Text>
 
         <Pressable onPress={() => router.back()}>
-          <Text style={styles.backText}>
-            BACK TO DASHBOARD
-          </Text>
+          <Text style={styles.backText}>BACK TO DASHBOARD</Text>
         </Pressable>
       </View>
     );
   }
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-    >
-      <Pressable
-        onPress={() => router.back()}
-        style={styles.backButton}
-      >
-        <Text style={styles.backText}>
-          ← BACK TO ATHLETES
-        </Text>
+    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <Pressable onPress={() => router.back()} style={styles.backButton}>
+        <Text style={styles.backText}>← BACK TO ATHLETES</Text>
       </Pressable>
 
-      <Text style={styles.title}>
-        ATHLETE PROFILE
-      </Text>
+      <Text style={styles.title}>ATHLETE PROFILE</Text>
 
       <View style={styles.profileCard}>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>
-            {(athlete.full_name || "A")
-              .charAt(0)
-              .toUpperCase()}
+            {(athlete.full_name || "A").charAt(0).toUpperCase()}
           </Text>
         </View>
 
@@ -195,88 +170,81 @@ if (active) {
           {athlete.full_name || "Unnamed Athlete"}
         </Text>
 
-        <Text style={styles.status}>
-          {athlete.status.toUpperCase()}
+        <Text style={styles.status}>{athlete.status.toUpperCase()}</Text>
+      </View>
+
+      <Text style={styles.sectionTitle}>ATHLETE INFORMATION</Text>
+
+      <View style={styles.infoCard}>
+        {/* PRIMARY GOAL */}
+        <Text style={styles.label}>Primary Goal</Text>
+        <Text style={styles.value}>
+          {athlete.primary_goal
+            ? athlete.primary_goal
+                .replace(/_/g, " ")
+                .replace(/\b\w/g, (letter) => letter.toUpperCase())
+            : "Not set"}
+        </Text>
+
+        {/* EXPERIENCE LEVEL */}
+        <Text style={styles.label}>Experience Level</Text>
+        <Text style={styles.value}>
+          {athlete.experience_level
+            ? athlete.experience_level.charAt(0).toUpperCase() +
+              athlete.experience_level.slice(1)
+            : "Not set"}
+        </Text>
+
+        {/* TRAINING DAYS */}
+        <Text style={styles.label}>Training Days per Week</Text>
+        <Text style={styles.value}>
+          {athlete.training_days_per_week ?? "Not set"}
+        </Text>
+
+        {/* TRAINING STYLE */}
+        <Text style={styles.label}>Preferred Training Style</Text>
+        <Text style={styles.value}>
+          {athlete.preferred_training_style || "Not set"}
+        </Text>
+
+        {/* ADDITIONAL NOTES */}
+        <Text style={styles.label}>Additional Notes</Text>
+        <Text style={styles.value}>
+          {athlete.additional_notes || "No additional notes"}
         </Text>
       </View>
 
-      <Text style={styles.sectionTitle}>
-        ATHLETE INFORMATION
-      </Text>
-
-      
-<View style={styles.infoCard}>
-
-  {/* PRIMARY GOAL */}
-  <Text style={styles.label}>Primary Goal</Text>
-  <Text style={styles.value}>
-    {athlete.primary_goal
-      ? athlete.primary_goal
-          .replace(/_/g, " ")
-          .replace(/\b\w/g, (letter) => letter.toUpperCase())
-      : "Not set"}
-  </Text>
-
-  {/* EXPERIENCE LEVEL */}
-  <Text style={styles.label}>Experience Level</Text>
-  <Text style={styles.value}>
-    {athlete.experience_level
-      ? athlete.experience_level.charAt(0).toUpperCase() +
-        athlete.experience_level.slice(1)
-      : "Not set"}
-  </Text>
-
-  {/* TRAINING DAYS */}
-  <Text style={styles.label}>Training Days per Week</Text>
-  <Text style={styles.value}>
-    {athlete.training_days_per_week ?? "Not set"}
-  </Text>
-
-  {/* TRAINING STYLE */}
-  <Text style={styles.label}>Preferred Training Style</Text>
-  <Text style={styles.value}>
-    {athlete.preferred_training_style || "Not set"}
-  </Text>
-
-  {/* ADDITIONAL NOTES */}
-  <Text style={styles.label}>Additional Notes</Text>
-  <Text style={styles.value}>
-    {athlete.additional_notes || "No additional notes"}
-  </Text>
-
-</View>
-
-
-      <Text style={styles.sectionTitle}>
-        TRAINING MANAGEMENT
-      </Text>
+      <Text style={styles.sectionTitle}>TRAINING MANAGEMENT</Text>
 
       <View style={styles.featureCard}>
-        <Text style={styles.featureTitle}>
-          WORKOUT PROGRAMS
-        </Text>
+        <Text style={styles.featureTitle}>WORKOUT PROGRAMS</Text>
         <Text style={styles.featureSubtitle}>
           Program creation and assignments coming next
         </Text>
       </View>
 
       <View style={styles.featureCard}>
-        <Text style={styles.featureTitle}>
-          MEAL PLANS
-        </Text>
-        <Text style={styles.featureSubtitle}>
-          Nutrition plans coming next
-        </Text>
+        <Text style={styles.featureTitle}>MEAL PLANS</Text>
+        <Text style={styles.featureSubtitle}>Nutrition plans coming next</Text>
       </View>
 
-      <View style={styles.featureCard}>
-        <Text style={styles.featureTitle}>
-          PROGRESS TRACKING
-        </Text>
+      <Pressable
+        style={styles.featureCard}
+        onPress={() =>
+          router.push({
+            pathname: "/coach-athlete-history/[athleteId]",
+            params: { athleteId: athlete.id },
+          })
+        }
+        accessibilityRole="button"
+        accessibilityLabel={`View ${athlete.full_name || "athlete"} workout history`}
+      >
+        <Text style={styles.featureTitle}>WORKOUT HISTORY</Text>
+
         <Text style={styles.featureSubtitle}>
-          Workout history and progress coming next
+          View completed workouts and athlete notes →
         </Text>
-      </View>
+      </Pressable>
     </ScrollView>
   );
 }
