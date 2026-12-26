@@ -1,5 +1,5 @@
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -13,6 +13,10 @@ import {
 
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
+type ConnectedCoach = {
+  coach_id: string;
+  full_name: string | null;
+};
 
 export default function AthleteDashboard() {
   const router = useRouter();
@@ -24,9 +28,46 @@ export default function AthleteDashboard() {
   const [showInviteInput, setShowInviteInput] = useState(false);
   const [joining, setJoining] = useState(false);
   const [message, setMessage] = useState("");
+  const [coaches, setCoaches] = useState<ConnectedCoach[]>([]);
+  const [loadingCoaches, setLoadingCoaches] = useState(true);
+  const [coachesError, setCoachesError] = useState("");
 
   console.log("Auth loading:", loading);
   console.log("Auth user:", user?.email);
+
+  const loadCoaches = useCallback(async () => {
+    if (loading) return;
+
+    if (!user?.id) {
+      setCoaches([]);
+      setCoachesError("");
+      setLoadingCoaches(false);
+      return;
+    }
+
+    setLoadingCoaches(true);
+    setCoachesError("");
+
+    try {
+      const { data, error } = await supabase.rpc("get_my_coaches");
+
+      if (error) throw error;
+
+      setCoaches(data ?? []);
+    } catch (error) {
+      console.error("Load coaches error:", error);
+      setCoaches([]);
+      setCoachesError("Unable to load your coaches.");
+    } finally {
+      setLoadingCoaches(false);
+    }
+  }, [loading, user?.id]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadCoaches();
+    }, [loadCoaches]),
+  );
 
   // Existing logout functionality
   async function handleLogout() {
@@ -62,6 +103,7 @@ export default function AthleteDashboard() {
       setMessage("Successfully connected to your coach!");
       setInviteCode("");
       setShowInviteInput(false);
+      await loadCoaches();
 
       Alert.alert("Success!", "You have successfully joined your coach.");
     } catch (error) {
@@ -116,6 +158,36 @@ export default function AthleteDashboard() {
       >
         <Text style={styles.profileButtonText}>MY PROGRAMS</Text>
       </Pressable>
+      {/* CONNECTED COACHES */}
+      <View style={styles.coachesContainer}>
+        <Text style={styles.coachesTitle}>MY COACHES</Text>
+
+        {loadingCoaches ? (
+          <ActivityIndicator color="#41e6b4" />
+        ) : coachesError ? (
+          <View>
+            <Text style={styles.coachesError}>{coachesError}</Text>
+
+            <Pressable onPress={loadCoaches}>
+              <Text style={styles.retryText}>TRY AGAIN</Text>
+            </Pressable>
+          </View>
+        ) : coaches.length === 0 ? (
+          <Text style={styles.coachesEmpty}>
+            You aren't connected to a coach yet.
+          </Text>
+        ) : (
+          coaches.map((coach) => (
+            <View key={coach.coach_id} style={styles.coachCard}>
+              <Text style={styles.coachName}>
+                {coach.full_name || "Unnamed Coach"}
+              </Text>
+
+              <Text style={styles.coachStatus}>CONNECTED</Text>
+            </View>
+          ))
+        )}
+      </View>
 
       {/* NEW: Join Coach button */}
       <Pressable
@@ -126,7 +198,11 @@ export default function AthleteDashboard() {
           setMessage("");
         }}
       >
-        <Text style={styles.joinButtonText}>+ JOIN COACH</Text>
+        <Text style={styles.joinButtonText}>
+          {!loadingCoaches && !coachesError && coaches.length > 0
+            ? "+ JOIN ANOTHER COACH"
+            : "+ JOIN COACH"}
+        </Text>
       </Pressable>
 
       {/* NEW: Invitation code input */}
@@ -304,5 +380,54 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "bold",
     letterSpacing: 1,
+  },
+  coachesContainer: {
+    width: "100%",
+    marginTop: 32,
+  },
+
+  coachesTitle: {
+    color: "#ffffff",
+    fontSize: 18,
+    fontWeight: "bold",
+    marginBottom: 14,
+  },
+
+  coachCard: {
+    backgroundColor: "#111717",
+    borderWidth: 1,
+    borderColor: "#293232",
+    borderRadius: 10,
+    padding: 16,
+    marginBottom: 10,
+  },
+
+  coachName: {
+    color: "#ffffff",
+    fontSize: 16,
+    fontWeight: "bold",
+  },
+
+  coachStatus: {
+    color: "#41e6b4",
+    fontSize: 12,
+    marginTop: 6,
+  },
+
+  coachesEmpty: {
+    color: "#999999",
+    fontSize: 14,
+  },
+
+  coachesError: {
+    color: "#ff7777",
+    fontSize: 14,
+  },
+
+  retryText: {
+    color: "#41e6b4",
+    fontSize: 12,
+    fontWeight: "bold",
+    marginTop: 10,
   },
 });

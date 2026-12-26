@@ -13,6 +13,7 @@ import {
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
 
+import * as Clipboard from "expo-clipboard";
 type Athlete = {
   id: string;
   full_name: string | null;
@@ -28,7 +29,9 @@ export default function CoachDashboard() {
   const [loadingAthletes, setLoadingAthletes] = useState(true);
   const [rosterError, setRosterError] = useState<string | null>(null);
   const [creatingInvite, setCreatingInvite] = useState(false);
-
+  const [generatedInviteCode, setGeneratedInviteCode] = useState<string | null>(
+    null,
+  );
   // NEW: Retrieve active athletes for this coach
   const fetchAthletes = useCallback(async () => {
     if (!user?.id) {
@@ -97,6 +100,7 @@ export default function CoachDashboard() {
   async function handleLogout() {
     try {
       await signOut();
+      setGeneratedInviteCode(null);
       router.replace("/login");
     } catch (error) {
       Alert.alert("Logout Failed", "Unable to sign out. Please try again.");
@@ -114,10 +118,11 @@ export default function CoachDashboard() {
 
       if (error) throw error;
 
-      Alert.alert(
-        "Athlete Invitation",
-        `Share this code with your athlete:\n\n${data}`,
-      );
+      if (typeof data !== "string" || !data) {
+        throw new Error("Invitation code was not returned.");
+      }
+
+      setGeneratedInviteCode(data);
     } catch (error) {
       console.error("Invitation error:", error);
 
@@ -129,7 +134,23 @@ export default function CoachDashboard() {
       setCreatingInvite(false);
     }
   }
+  async function handleCopyInviteCode() {
+    if (!generatedInviteCode) return;
 
+    try {
+      const copied = await Clipboard.setStringAsync(generatedInviteCode);
+
+      if (!copied) {
+        throw new Error("Clipboard did not accept the code.");
+      }
+
+      Alert.alert("Code Copied", "The invitation code has been copied.");
+    } catch (error) {
+      console.error("Copy invitation error:", error);
+
+      Alert.alert("Unable to Copy", "Please try copying the code again.");
+    }
+  }
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
@@ -243,7 +264,29 @@ export default function CoachDashboard() {
           <Text style={styles.inviteButtonText}>+ INVITE ATHLETE</Text>
         )}
       </Pressable>
+      {/* GENERATED INVITATION */}
+      {generatedInviteCode && (
+        <View style={styles.inviteCard}>
+          <Text style={styles.inviteCardTitle}>ATHLETE INVITATION</Text>
 
+          <Text style={styles.inviteCardDescription}>
+            Copy this code and share it with your athlete.
+          </Text>
+
+          <Text selectable style={styles.inviteCode}>
+            {generatedInviteCode}
+          </Text>
+
+          <Pressable
+            style={styles.copyInviteButton}
+            onPress={handleCopyInviteCode}
+            accessibilityRole="button"
+            accessibilityLabel="Copy invitation code"
+          >
+            <Text style={styles.copyInviteButtonText}>COPY CODE</Text>
+          </Pressable>
+        </View>
+      )}
       {/* EXISTING LOGOUT BUTTON */}
       <Pressable style={styles.logoutButton} onPress={handleLogout}>
         <Text style={styles.logoutButtonText}>SIGN OUT</Text>
@@ -442,5 +485,46 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: "bold",
     marginLeft: 12,
+  },
+  inviteCard: {
+    width: "100%",
+    backgroundColor: "#111717",
+    borderWidth: 1,
+    borderColor: "#293232",
+    borderRadius: 12,
+    padding: 18,
+    marginTop: 16,
+  },
+
+  inviteCardTitle: {
+    color: "#ffffff",
+    fontSize: 15,
+    fontWeight: "bold",
+  },
+
+  inviteCardDescription: {
+    color: "#aab7b1",
+    fontSize: 13,
+    marginTop: 8,
+  },
+
+  inviteCode: {
+    color: "#41e6b4",
+    fontSize: 16,
+    marginTop: 16,
+  },
+
+  copyInviteButton: {
+    borderWidth: 1,
+    borderColor: "#41e6b4",
+    borderRadius: 8,
+    padding: 14,
+    alignItems: "center",
+    marginTop: 16,
+  },
+
+  copyInviteButtonText: {
+    color: "#41e6b4",
+    fontWeight: "bold",
   },
 });
