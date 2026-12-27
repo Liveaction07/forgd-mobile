@@ -29,7 +29,11 @@ type WorkoutCompletion = {
   notes: string | null;
   completed_at: string;
 };
-
+type WorkoutSession = {
+  id: string;
+  status: string;
+  started_at: string;
+};
 type WorkoutExercise = {
   id: string;
   exercise_id: string;
@@ -110,6 +114,13 @@ export default function AthleteWorkoutDay() {
   const [completions, setCompletions] = useState<WorkoutCompletion[]>([]);
 
   const [loadingVideoId, setLoadingVideoId] = useState<string | null>(null);
+  const [activeSession, setActiveSession] = useState<WorkoutSession | null>(
+    null,
+  );
+
+  const [loadingSession, setLoadingSession] = useState(true);
+  const [startingSession, setStartingSession] = useState(false);
+  const [sessionError, setSessionError] = useState("");
   async function handleWatchTutorial(
     workoutExerciseId: string,
     exerciseId: string,
@@ -256,11 +267,43 @@ export default function AthleteWorkoutDay() {
       setLoading(false);
     }
   }, [authLoading, user?.id, workoutDayId]);
+  const loadOpenSession = useCallback(async () => {
+    if (authLoading) return;
 
+    if (!user?.id || !workoutDayId) {
+      setActiveSession(null);
+      setLoadingSession(false);
+      return;
+    }
+
+    setLoadingSession(true);
+    setSessionError("");
+
+    try {
+      const { data, error } = await supabase
+        .from("workout_sessions")
+        .select("id, status, started_at")
+        .eq("athlete_id", user.id)
+        .eq("workout_day_id", workoutDayId)
+        .eq("status", "in_progress")
+        .maybeSingle();
+
+      if (error) throw error;
+
+      setActiveSession(data);
+    } catch (error) {
+      console.error("Load workout session error:", error);
+      setActiveSession(null);
+      setSessionError("Unable to check for an open workout.");
+    } finally {
+      setLoadingSession(false);
+    }
+  }, [authLoading, user?.id, workoutDayId]);
   useFocusEffect(
     useCallback(() => {
       loadWorkout();
-    }, [loadWorkout]),
+      loadOpenSession();
+    }, [loadWorkout, loadOpenSession]),
   );
   async function handleCompleteWorkout() {
     if (!user?.id || !day || completing) return;
@@ -318,6 +361,58 @@ export default function AthleteWorkoutDay() {
       setCompleting(false);
     }
   }
+  async function handleStartWorkout() {
+    if (!user?.id || !day || startingSession || activeSession) return;
+
+    setStartingSession(true);
+    setSessionError("");
+
+    try {
+      // Find the athlete's assignment for this program.
+      const { data: assignment, error: assignmentError } = await supabase
+        .from("program_assignments")
+        .select("id")
+        .eq("program_id", day.program_id)
+        .eq("athlete_id", user.id)
+        .maybeSingle();
+
+      if (assignmentError) throw assignmentError;
+
+      if (!assignment) {
+        setSessionError("This program may no longer be assigned to you.");
+        return;
+      }
+
+      const { data: session, error: sessionError } = await supabase
+        .from("workout_sessions")
+        .insert({
+          assignment_id: assignment.id,
+          workout_day_id: day.id,
+          athlete_id: user.id,
+        })
+        .select("id, status, started_at")
+        .single();
+
+      if (sessionError) {
+        // If an open session already exists, load it instead.
+        if (sessionError.code === "23505") {
+          await loadOpenSession();
+          return;
+        }
+
+        throw sessionError;
+      }
+
+      setActiveSession(session);
+
+      Alert.alert("Workout Started", "Your workout session is ready.");
+    } catch (error) {
+      console.error("Start workout error:", error);
+      setSessionError("Unable to start your workout.");
+    } finally {
+      setStartingSession(false);
+    }
+  }
 
   if (authLoading || loading) {
     return (
@@ -359,6 +454,36 @@ export default function AthleteWorkoutDay() {
       <Text style={styles.title}>{day.title}</Text>
 
       {!!day.notes && <Text style={styles.description}>{day.notes}</Text>}
+      {/* WORKOUT SESSION */}
+      <View style={styles.sessionCard}>
+        <Text style={styles.sessionTitle}>WORKOUT SESSION</Text>
+
+        {loadingSession ? (
+          <ActivityIndicator color="#41e6b4" />
+        ) : sessionError ? (
+          <View>
+            <Text style={styles.sessionError}>{sessionError}</Text>
+
+            <Pressable onPress={loadOpenSession}>
+              <Text style={styles.sessionRetry}>TRY AGAIN</Text>
+            </Pressable>
+          </View>
+        ) : activeSession ? (
+          <Text style={styles.sessionActive}>WORKOUT IN PROGRESS</Text>
+        ) : (
+          <Pressable
+            style={styles.startButton}
+            onPress={handleStartWorkout}
+            disabled={startingSession}
+          >
+            {startingSession ? (
+              <ActivityIndicator color="#080b0b" />
+            ) : (
+              <Text style={styles.startButtonText}>START WORKOUT</Text>
+            )}
+          </Pressable>
+        )}
+      </View>
 
       <Text style={styles.sectionTitle}>EXERCISES ({exercises.length})</Text>
 
@@ -729,5 +854,49 @@ const styles = StyleSheet.create({
     color: "#ffffff",
     fontSize: 14,
     marginTop: 8,
+  },
+  sessionCard: {
+    backgroundColor: "#111717",
+    borderWidth: 1,
+    borderColor: "#293232",
+    borderRadius: 12,
+    padding: 18,
+    marginTop: 24,
+  },
+
+  sessionTitle: {
+    color: "#ffffff",
+    fontSize: 16,
+    fontWeight: "bold",
+    marginBottom: 12,
+  },
+
+  sessionActive: {
+    color: "#41e6b4",
+    fontSize: 14,
+    fontWeight: "bold",
+  },
+
+  sessionError: {
+    color: "#ff7777",
+    fontSize: 14,
+  },
+
+  sessionRetry: {
+    color: "#41e6b4",
+    fontWeight: "bold",
+    marginTop: 12,
+  },
+
+  startButton: {
+    backgroundColor: "#41e6b4",
+    borderRadius: 8,
+    padding: 16,
+    alignItems: "center",
+  },
+
+  startButtonText: {
+    color: "#080b0b",
+    fontWeight: "bold",
   },
 });
