@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -88,6 +88,281 @@ function TutorialPlayer({
         />
       </View>
     </Modal>
+  );
+}
+type SetLog = {
+  id: string;
+  set_number: number;
+  reps: number | null;
+  weight: number | null;
+  weight_unit: string | null;
+  distance_meters: number | null;
+  duration_seconds: number | null;
+};
+
+type SetTrackerProps = {
+  sessionId: string;
+  workoutExerciseId: string;
+};
+
+function SetTracker({ sessionId, workoutExerciseId }: SetTrackerProps) {
+  const [sets, setSets] = useState<SetLog[]>([]);
+  const [loadingSets, setLoadingSets] = useState(true);
+  const [savingSet, setSavingSet] = useState(false);
+  const [loadError, setLoadError] = useState("");
+
+  const [reps, setReps] = useState("");
+  const [weight, setWeight] = useState("");
+  const [weightUnit, setWeightUnit] = useState<"lb" | "kg">("lb");
+  const [distance, setDistance] = useState("");
+  const [duration, setDuration] = useState("");
+
+  const loadSets = useCallback(async () => {
+    setLoadingSets(true);
+    setLoadError("");
+
+    try {
+      const { data, error } = await supabase
+        .from("workout_set_logs")
+        .select(
+          "id, set_number, reps, weight, weight_unit, distance_meters, duration_seconds",
+        )
+        .eq("session_id", sessionId)
+        .eq("workout_exercise_id", workoutExerciseId)
+        .order("set_number", { ascending: true });
+
+      if (error) throw error;
+
+      setSets(data ?? []);
+    } catch (error) {
+      console.error("Load sets error:", error);
+      setSets([]);
+      setLoadError("Unable to load your sets.");
+    } finally {
+      setLoadingSets(false);
+    }
+  }, [sessionId, workoutExerciseId]);
+
+  useEffect(() => {
+    loadSets();
+  }, [loadSets]);
+
+  async function handleSaveSet() {
+    if (savingSet || loadingSets || loadError) return;
+
+    const repsText = reps.trim();
+    const weightText = weight.trim();
+    const distanceText = distance.trim();
+    const durationText = duration.trim();
+
+    if (!repsText && !weightText && !distanceText && !durationText) {
+      Alert.alert(
+        "Enter a Result",
+        "Enter reps, weight, distance, or duration for this set.",
+      );
+      return;
+    }
+
+    const parsedReps = repsText ? Number(repsText) : null;
+    const parsedWeight = weightText ? Number(weightText) : null;
+    const parsedDistance = distanceText ? Number(distanceText) : null;
+    const parsedDuration = durationText ? Number(durationText) : null;
+
+    if (
+      (parsedReps !== null &&
+        (!Number.isInteger(parsedReps) || parsedReps < 0)) ||
+      (parsedWeight !== null &&
+        (!Number.isFinite(parsedWeight) || parsedWeight < 0)) ||
+      (parsedDistance !== null &&
+        (!Number.isFinite(parsedDistance) || parsedDistance < 0)) ||
+      (parsedDuration !== null &&
+        (!Number.isInteger(parsedDuration) || parsedDuration < 0))
+    ) {
+      Alert.alert(
+        "Check Your Results",
+        "Reps and duration must be nonnegative whole numbers. Weight and distance must be nonnegative numbers.",
+      );
+      return;
+    }
+
+    const nextSetNumber =
+      sets.reduce((highest, item) => Math.max(highest, item.set_number), 0) + 1;
+
+    setSavingSet(true);
+
+    try {
+      const { error } = await supabase.from("workout_set_logs").insert({
+        session_id: sessionId,
+        workout_exercise_id: workoutExerciseId,
+        set_number: nextSetNumber,
+        reps: parsedReps,
+        weight: parsedWeight,
+        weight_unit: parsedWeight === null ? null : weightUnit,
+        distance_meters: parsedDistance,
+        duration_seconds: parsedDuration,
+      });
+
+      if (error) {
+        if (error.code === "23505") {
+          Alert.alert(
+            "Set Already Exists",
+            "The set list changed. Refresh it and try again.",
+          );
+          await loadSets();
+          return;
+        }
+
+        throw error;
+      }
+
+      setReps("");
+      setWeight("");
+      setDistance("");
+      setDuration("");
+
+      await loadSets();
+    } catch (error) {
+      console.error("Save set error:", error);
+
+      Alert.alert(
+        "Unable to Save Set",
+        "Please check your connection and try again.",
+      );
+    } finally {
+      setSavingSet(false);
+    }
+  }
+
+  return (
+    <View style={styles.setTracker}>
+      <Text style={styles.setTrackerTitle}>YOUR SETS</Text>
+
+      {loadingSets ? (
+        <ActivityIndicator color="#41e6b4" />
+      ) : loadError ? (
+        <View>
+          <Text style={styles.setError}>{loadError}</Text>
+
+          <Pressable onPress={loadSets}>
+            <Text style={styles.setRetry}>TRY AGAIN</Text>
+          </Pressable>
+        </View>
+      ) : sets.length === 0 ? (
+        <Text style={styles.setEmpty}>No sets logged yet.</Text>
+      ) : (
+        sets.map((item) => (
+          <View key={item.id} style={styles.savedSet}>
+            <Text style={styles.savedSetTitle}>SET {item.set_number}</Text>
+
+            {item.reps !== null && (
+              <Text style={styles.savedSetDetail}>Reps: {item.reps}</Text>
+            )}
+
+            {item.weight !== null && (
+              <Text style={styles.savedSetDetail}>
+                Weight: {item.weight} {item.weight_unit}
+              </Text>
+            )}
+
+            {item.distance_meters !== null && (
+              <Text style={styles.savedSetDetail}>
+                Distance: {item.distance_meters} m
+              </Text>
+            )}
+
+            {item.duration_seconds !== null && (
+              <Text style={styles.savedSetDetail}>
+                Duration: {item.duration_seconds} sec
+              </Text>
+            )}
+          </View>
+        ))
+      )}
+
+      <Text style={styles.setLabel}>Reps</Text>
+      <TextInput
+        style={styles.setInput}
+        value={reps}
+        onChangeText={setReps}
+        keyboardType="number-pad"
+        placeholder="e.g. 8"
+        placeholderTextColor="#777777"
+        editable={!savingSet}
+      />
+
+      <Text style={styles.setLabel}>Weight</Text>
+      <TextInput
+        style={styles.setInput}
+        value={weight}
+        onChangeText={setWeight}
+        keyboardType="decimal-pad"
+        placeholder="e.g. 135"
+        placeholderTextColor="#777777"
+        editable={!savingSet}
+      />
+
+      <View style={styles.unitRow}>
+        {(["lb", "kg"] as const).map((unit) => (
+          <Pressable
+            key={unit}
+            style={[
+              styles.unitButton,
+              weightUnit === unit && styles.unitSelected,
+            ]}
+            onPress={() => setWeightUnit(unit)}
+            disabled={savingSet}
+          >
+            <Text
+              style={[
+                styles.unitText,
+                weightUnit === unit && styles.unitSelectedText,
+              ]}
+            >
+              {unit.toUpperCase()}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+
+      <Text style={styles.setLabel}>Distance in Meters</Text>
+      <TextInput
+        style={styles.setInput}
+        value={distance}
+        onChangeText={setDistance}
+        keyboardType="decimal-pad"
+        placeholder="Optional, e.g. 25"
+        placeholderTextColor="#777777"
+        editable={!savingSet}
+      />
+
+      <Text style={styles.setLabel}>Duration in Seconds</Text>
+      <TextInput
+        style={styles.setInput}
+        value={duration}
+        onChangeText={setDuration}
+        keyboardType="number-pad"
+        placeholder="Optional, e.g. 60"
+        placeholderTextColor="#777777"
+        editable={!savingSet}
+      />
+
+      <Pressable
+        style={[
+          styles.saveSetButton,
+          (savingSet || loadingSets || !!loadError) && styles.saveSetDisabled,
+        ]}
+        onPress={handleSaveSet}
+        disabled={savingSet || loadingSets || !!loadError}
+        accessibilityRole="button"
+        accessibilityLabel="Save set"
+      >
+        {savingSet ? (
+          <ActivityIndicator color="#080b0b" />
+        ) : (
+          <Text style={styles.saveSetButtonText}>SAVE SET</Text>
+        )}
+      </Pressable>
+    </View>
   );
 }
 
@@ -306,49 +581,35 @@ export default function AthleteWorkoutDay() {
     }, [loadWorkout, loadOpenSession]),
   );
   async function handleCompleteWorkout() {
-    if (!user?.id || !day || completing) return;
+    if (!user?.id || completing) return;
+
+    if (!activeSession) {
+      Alert.alert(
+        "Start Your Workout",
+        "Start a workout session before completing it.",
+      );
+      return;
+    }
 
     setCompleting(true);
 
     try {
-      // Find this athlete's assignment for the workout's program.
-      const { data: assignment, error: assignmentError } = await supabase
-        .from("program_assignments")
-        .select("id")
-        .eq("program_id", day.program_id)
-        .eq("athlete_id", user.id)
-        .maybeSingle();
+      const { error } = await supabase.rpc("complete_workout_session", {
+        p_session_id: activeSession.id,
+        p_notes: completionNotes.trim() || null,
+      });
 
-      if (assignmentError) throw assignmentError;
-
-      if (!assignment) {
-        Alert.alert(
-          "Assignment Not Found",
-          "This program may no longer be assigned to you.",
-        );
-        return;
-      }
-
-      // Record the completion. Supabase checks the assignment,
-      // workout, athlete, and active coaching relationship.
-      const { error: completionError } = await supabase
-        .from("workout_completions")
-        .insert({
-          assignment_id: assignment.id,
-          workout_day_id: day.id,
-          athlete_id: user.id,
-          notes: completionNotes.trim() || null,
-        });
-
-      if (completionError) throw completionError;
+      if (error) throw error;
 
       setCompletionNotes("");
+      setActiveSession(null);
 
+      // Refresh the existing completion-history section.
       await loadWorkout();
 
       Alert.alert(
         "Workout Complete!",
-        "Your workout completion has been recorded.",
+        "Your workout and notes have been saved.",
       );
     } catch (error) {
       console.error("Complete workout error:", error);
@@ -562,6 +823,12 @@ export default function AthleteWorkoutDay() {
                   <Text style={styles.watchButtonText}>▶ WATCH TUTORIAL</Text>
                 )}
               </Pressable>
+              {activeSession && (
+                <SetTracker
+                  sessionId={activeSession.id}
+                  workoutExerciseId={exercise.id}
+                />
+              )}
             </View>
           );
         })
@@ -589,10 +856,11 @@ export default function AthleteWorkoutDay() {
         <Pressable
           style={[
             styles.completeButton,
-            completing && styles.completeButtonDisabled,
+            (completing || loadingSession || !activeSession) &&
+              styles.completeButtonDisabled,
           ]}
           onPress={handleCompleteWorkout}
-          disabled={completing}
+          disabled={completing || loadingSession || !activeSession}
           accessibilityRole="button"
           accessibilityLabel="Complete workout"
         >
@@ -898,5 +1166,113 @@ const styles = StyleSheet.create({
   startButtonText: {
     color: "#080b0b",
     fontWeight: "bold",
+  },
+  setTracker: {
+    borderTopWidth: 1,
+    borderTopColor: "#293232",
+    marginTop: 20,
+    paddingTop: 18,
+  },
+
+  setTrackerTitle: {
+    color: "#ffffff",
+    fontSize: 15,
+    fontWeight: "bold",
+    marginBottom: 12,
+  },
+
+  setEmpty: {
+    color: "#999999",
+    fontSize: 13,
+  },
+
+  setError: {
+    color: "#ff7777",
+    fontSize: 13,
+  },
+
+  setRetry: {
+    color: "#41e6b4",
+    fontWeight: "bold",
+    marginTop: 8,
+  },
+
+  savedSet: {
+    backgroundColor: "#080b0b",
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 8,
+  },
+
+  savedSetTitle: {
+    color: "#41e6b4",
+    fontWeight: "bold",
+  },
+
+  savedSetDetail: {
+    color: "#ffffff",
+    fontSize: 13,
+    marginTop: 5,
+  },
+
+  setLabel: {
+    color: "#ffffff",
+    fontSize: 13,
+    fontWeight: "bold",
+    marginTop: 14,
+    marginBottom: 6,
+  },
+
+  setInput: {
+    backgroundColor: "#080b0b",
+    borderWidth: 1,
+    borderColor: "#293232",
+    borderRadius: 8,
+    color: "#ffffff",
+    padding: 12,
+  },
+
+  unitRow: {
+    flexDirection: "row",
+    marginTop: 8,
+  },
+
+  unitButton: {
+    borderWidth: 1,
+    borderColor: "#41e6b4",
+    borderRadius: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    marginRight: 8,
+  },
+
+  unitSelected: {
+    backgroundColor: "#41e6b4",
+  },
+
+  unitText: {
+    color: "#41e6b4",
+    fontWeight: "bold",
+  },
+
+  unitSelectedText: {
+    color: "#080b0b",
+  },
+
+  saveSetButton: {
+    backgroundColor: "#41e6b4",
+    borderRadius: 8,
+    padding: 14,
+    alignItems: "center",
+    marginTop: 18,
+  },
+
+  saveSetButtonText: {
+    color: "#080b0b",
+    fontWeight: "bold",
+  },
+
+  saveSetDisabled: {
+    opacity: 0.5,
   },
 });
