@@ -1,15 +1,15 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    Modal,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Alert,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 
 import { useVideoPlayer, VideoView } from "expo-video";
@@ -27,6 +27,7 @@ type WorkoutDay = {
 type LibraryExercise = {
   id: string;
   name: string;
+  is_archived: boolean;
 };
 
 type WorkoutExercise = {
@@ -107,7 +108,9 @@ export default function WorkoutDayScreen() {
   } | null>(null);
 
   const [loadingVideoId, setLoadingVideoId] = useState<string | null>(null);
-
+  const availableExercises = library.filter(
+    (exercise) => !exercise.is_archived,
+  );
   const loadWorkout = useCallback(async () => {
     if (authLoading) return;
 
@@ -143,7 +146,7 @@ export default function WorkoutDayScreen() {
 
       const { data: libraryData, error: libraryError } = await supabase
         .from("exercise_library")
-        .select("id, name")
+        .select("id, name, is_archived")
         .eq("coach_id", user.id)
         .order("name", { ascending: true });
 
@@ -393,13 +396,13 @@ export default function WorkoutDayScreen() {
         <View style={styles.form}>
           <Text style={styles.label}>SELECT AN EXERCISE *</Text>
 
-          {library.length === 0 ? (
+          {availableExercises.length === 0 ? (
             <Text style={styles.helpText}>
               Your exercise library is empty. Create an exercise in the Exercise
               Library first, then return here.
             </Text>
           ) : (
-            library.map((exercise) => (
+            availableExercises.map((exercise) => (
               <Pressable
                 key={exercise.id}
                 style={[

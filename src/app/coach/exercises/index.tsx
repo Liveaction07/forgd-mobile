@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -24,6 +24,7 @@ type Exercise = {
   muscle_group: string | null;
   equipment: string | null;
   instructions: string | null;
+  is_archived: boolean;
 };
 
 type TutorialPlayerProps = {
@@ -68,6 +69,7 @@ function TutorialPlayer({
 
 export default function ExerciseLibrary() {
   const router = useRouter();
+  const fetchRequestRef = useRef(0);
   const { user, loading: authLoading } = useAuth();
 
   const [exercises, setExercises] = useState<Exercise[]>([]);
@@ -88,16 +90,21 @@ export default function ExerciseLibrary() {
     url: string;
     exerciseName: string;
   } | null>(null);
+
   const [editingExerciseId, setEditingExerciseId] = useState<string | null>(
     null,
   );
   const [loadingVideoId, setLoadingVideoId] = useState<string | null>(null);
-
+  const [showArchived, setShowArchived] = useState(false);
+  const [archivingId, setArchivingId] = useState<string | null>(null);
   const fetchExercises = useCallback(async () => {
     if (authLoading) return;
 
+    const requestId = ++fetchRequestRef.current;
+
     if (!user?.id) {
       setExercises([]);
+      setErrorMessage("");
       setLoading(false);
       return;
     }
@@ -105,21 +112,35 @@ export default function ExerciseLibrary() {
     setLoading(true);
     setErrorMessage("");
 
-    const { data, error } = await supabase
-      .from("exercise_library")
-      .select("id, name, description, muscle_group, equipment, instructions")
-      .eq("coach_id", user.id)
-      .order("created_at", { ascending: false });
+    try {
+      const { data, error } = await supabase
+        .from("exercise_library")
+        .select(
+          "id, name, description, muscle_group, equipment, instructions, is_archived",
+        )
+        .eq("coach_id", user.id)
+        .eq("is_archived", showArchived)
+        .order("created_at", { ascending: false });
 
-    if (error) {
+      if (error) throw error;
+
+      // Only the newest request is allowed to update the list.
+      if (requestId === fetchRequestRef.current) {
+        setExercises(data ?? []);
+      }
+    } catch (error) {
       console.error("Load exercises error:", error);
-      setErrorMessage("Unable to load your exercises.");
-    } else {
-      setExercises(data ?? []);
-    }
 
-    setLoading(false);
-  }, [user?.id, authLoading]);
+      if (requestId === fetchRequestRef.current) {
+        setExercises([]);
+        setErrorMessage("Unable to load your exercises.");
+      }
+    } finally {
+      if (requestId === fetchRequestRef.current) {
+        setLoading(false);
+      }
+    }
+  }, [user?.id, authLoading, showArchived]);
 
   useFocusEffect(
     useCallback(() => {
@@ -148,6 +169,71 @@ export default function ExerciseLibrary() {
     setInstructions("");
 
     setShowForm(false);
+  }
+
+  async function handleArchiveChange(exercise: Exercise) {
+    if (!user?.id || archivingId) return;
+
+    const newArchivedValue = !exercise.is_archived;
+
+    setArchivingId(exercise.id);
+
+    try {
+      const { data, error } = await supabase
+        .from("exercise_library")
+        .update({ is_archived: newArchivedValue })
+        .eq("id", exercise.id)
+        .eq("coach_id", user.id)
+        .eq("is_archived", exercise.is_archived)
+        .select("id")
+        .maybeSingle();
+
+      if (error) throw error;
+
+      if (!data) {
+        throw new Error("Exercise was not found or has changed.");
+      }
+
+      // Close the form if this exercise was being edited.
+      if (editingExerciseId === exercise.id) {
+        handleCancelExerciseForm();
+      }
+
+      await fetchExercises();
+
+      Alert.alert(
+        newArchivedValue ? "Exercise Archived" : "Exercise Restored",
+        newArchivedValue
+          ? "The exercise remains in existing workouts but won't appear in the picker for new workouts."
+          : "The exercise is available for new workouts again.",
+      );
+    } catch (error) {
+      console.error("Archive exercise error:", error);
+
+      Alert.alert("Unable to Update Exercise", "Please try again.");
+    } finally {
+      setArchivingId(null);
+    }
+  }
+
+  function confirmArchiveChange(exercise: Exercise) {
+    const restoring = exercise.is_archived;
+
+    Alert.alert(
+      restoring ? "Restore Exercise?" : "Archive Exercise?",
+      restoring
+        ? "This exercise will be available for new workouts again."
+        : "It will remain in existing workouts and history, but won't be available to add to new workouts.",
+      [
+        { text: "CANCEL", style: "cancel" },
+        {
+          text: restoring ? "RESTORE" : "ARCHIVE",
+          onPress: () => {
+            handleArchiveChange(exercise);
+          },
+        },
+      ],
+    );
   }
   async function handleCreateExercise() {
     if (!user?.id || saving) return;
@@ -478,18 +564,53 @@ export default function ExerciseLibrary() {
             {saving ? (
               <ActivityIndicator color="#080b0b" />
             ) : (
-              <Text style={styles.saveButtonText}>SAVE EXERCISE</Text>
+              <Text style={styles.saveButtonText}>
+                {editingExerciseId ? "SAVE CHANGES" : "SAVE EXERCISE"}
+              </Text>
             )}
           </Pressable>
         </View>
       )}
 
-      <Text style={styles.sectionTitle}>MY EXERCISES ({exercises.length})</Text>
+      <Text style={styles.sectionTitle}>
+        {showArchived ? "ARCHIVED EXERCISES" : "MY EXERCISES"}
+        {!authLoading && !loading && !errorMessage
+          ? ` (${exercises.length})`
+          : ""}
+      </Text>
 
-      {!!errorMessage && <Text style={styles.errorText}>{errorMessage}</Text>}
+      <Pressable
+        style={styles.archiveToggle}
+        onPress={() => {
+          // Ignore any request for the list we're leaving.
+          fetchRequestRef.current += 1;
+          setLoading(true);
+          setShowArchived((current) => !current);
+        }}
+        disabled={archivingId !== null}
+      >
+        <Text style={styles.archiveToggleText}>
+          {showArchived ? "VIEW ACTIVE EXERCISES" : "VIEW ARCHIVED EXERCISES"}
+        </Text>
+      </Pressable>
+      {authLoading || loading ? (
+        <ActivityIndicator
+          color="#41e6b4"
+          size="large"
+          style={{ marginTop: 24 }}
+        />
+      ) : errorMessage ? (
+        <View>
+          <Text style={styles.errorText}>{errorMessage}</Text>
 
-      {exercises.length === 0 ? (
-        <Text style={styles.emptyText}>No exercises created yet.</Text>
+          <Pressable onPress={fetchExercises}>
+            <Text style={styles.archiveToggleText}>TRY AGAIN</Text>
+          </Pressable>
+        </View>
+      ) : exercises.length === 0 ? (
+        <Text style={styles.emptyText}>
+          {showArchived ? "No archived exercises." : "No active exercises yet."}
+        </Text>
       ) : (
         exercises.map((exercise) => (
           <View key={exercise.id} style={styles.exerciseCard}>
@@ -516,6 +637,7 @@ export default function ExerciseLibrary() {
                 Instructions: {exercise.instructions}
               </Text>
             )}
+            {/* EDIT EXERCISE */}
             <Pressable
               style={styles.editExerciseButton}
               onPress={() => handleEditExercise(exercise)}
@@ -524,6 +646,30 @@ export default function ExerciseLibrary() {
               accessibilityLabel={`Edit ${exercise.name}`}
             >
               <Text style={styles.editExerciseButtonText}>EDIT EXERCISE</Text>
+            </Pressable>
+
+            {/* ARCHIVE OR RESTORE EXERCISE */}
+            <Pressable
+              style={[
+                styles.archiveButton,
+                archivingId !== null && styles.disabled,
+              ]}
+              onPress={() => confirmArchiveChange(exercise)}
+              disabled={archivingId !== null}
+              accessibilityRole="button"
+              accessibilityLabel={`${
+                exercise.is_archived ? "Restore" : "Archive"
+              } ${exercise.name}`}
+            >
+              {archivingId === exercise.id ? (
+                <ActivityIndicator color="#41e6b4" />
+              ) : (
+                <Text style={styles.archiveButtonText}>
+                  {exercise.is_archived
+                    ? "RESTORE EXERCISE"
+                    : "ARCHIVE EXERCISE"}
+                </Text>
+              )}
             </Pressable>
             <Pressable
               style={[
@@ -760,6 +906,34 @@ const styles = StyleSheet.create({
   },
 
   editExerciseButtonText: {
+    color: "#41e6b4",
+    fontSize: 13,
+    fontWeight: "bold",
+    letterSpacing: 1,
+  },
+  archiveToggle: {
+    alignSelf: "flex-start",
+    paddingVertical: 10,
+    marginBottom: 10,
+  },
+
+  archiveToggleText: {
+    color: "#41e6b4",
+    fontSize: 12,
+    fontWeight: "bold",
+  },
+
+  archiveButton: {
+    borderWidth: 1,
+    borderColor: "#41e6b4",
+    borderRadius: 8,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    marginTop: 12,
+    alignItems: "center",
+  },
+
+  archiveButtonText: {
     color: "#41e6b4",
     fontSize: 13,
     fontWeight: "bold",
