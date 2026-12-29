@@ -1,15 +1,15 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    Modal,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Alert,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 
 import { File } from "expo-file-system";
@@ -88,7 +88,9 @@ export default function ExerciseLibrary() {
     url: string;
     exerciseName: string;
   } | null>(null);
-
+  const [editingExerciseId, setEditingExerciseId] = useState<string | null>(
+    null,
+  );
   const [loadingVideoId, setLoadingVideoId] = useState<string | null>(null);
 
   const fetchExercises = useCallback(async () => {
@@ -124,11 +126,35 @@ export default function ExerciseLibrary() {
       fetchExercises();
     }, [fetchExercises]),
   );
+  function handleEditExercise(exercise: Exercise) {
+    setEditingExerciseId(exercise.id);
 
+    setName(exercise.name);
+    setDescription(exercise.description ?? "");
+    setMuscleGroup(exercise.muscle_group ?? "");
+    setEquipment(exercise.equipment ?? "");
+    setInstructions(exercise.instructions ?? "");
+
+    setShowForm(true);
+  }
+
+  function handleCancelExerciseForm() {
+    setEditingExerciseId(null);
+
+    setName("");
+    setDescription("");
+    setMuscleGroup("");
+    setEquipment("");
+    setInstructions("");
+
+    setShowForm(false);
+  }
   async function handleCreateExercise() {
     if (!user?.id || saving) return;
 
-    if (!name.trim()) {
+    const exerciseName = name.trim();
+
+    if (!exerciseName) {
       Alert.alert("Missing Exercise Name", "Please enter an exercise name.");
       return;
     }
@@ -136,41 +162,58 @@ export default function ExerciseLibrary() {
     setSaving(true);
 
     try {
-      const { error } = await supabase.from("exercise_library").insert({
-        coach_id: user.id,
-        name: name.trim(),
+      const exerciseDetails = {
+        name: exerciseName,
         description: description.trim() || null,
         muscle_group: muscleGroup.trim() || null,
         equipment: equipment.trim() || null,
         instructions: instructions.trim() || null,
-      });
+      };
 
-      if (error) throw error;
+      if (editingExerciseId) {
+        // Update only an exercise belonging to this coach.
+        const { data, error } = await supabase
+          .from("exercise_library")
+          .update(exerciseDetails)
+          .eq("id", editingExerciseId)
+          .eq("coach_id", user.id)
+          .select("id")
+          .maybeSingle();
 
-      setName("");
-      setDescription("");
-      setMuscleGroup("");
-      setEquipment("");
-      setInstructions("");
-      setShowForm(false);
+        if (error) throw error;
 
+        if (!data) {
+          throw new Error("Exercise was not found or could not be updated.");
+        }
+      } else {
+        // Create a new exercise for this coach.
+        const { error } = await supabase.from("exercise_library").insert({
+          coach_id: user.id,
+          ...exerciseDetails,
+        });
+
+        if (error) throw error;
+      }
+
+      const wasEditing = editingExerciseId !== null;
+
+      handleCancelExerciseForm();
       await fetchExercises();
+
+      Alert.alert(
+        wasEditing ? "Exercise Updated" : "Exercise Created",
+        wasEditing
+          ? "Your exercise changes have been saved."
+          : "Your exercise has been added to the library.",
+      );
     } catch (error) {
-      console.error("Create exercise error:", error);
-      Alert.alert("Error", "Unable to create exercise. Please try again.");
+      console.error("Save exercise error:", error);
+
+      Alert.alert("Unable to Save Exercise", "Please try again.");
     } finally {
       setSaving(false);
     }
   }
-
-  if (authLoading || loading) {
-    return (
-      <View style={styles.centered}>
-        <ActivityIndicator color="#41e6b4" size="large" />
-      </View>
-    );
-  }
-
   async function handleUploadVideo(exercise: Exercise) {
     if (!user?.id || uploadingExerciseId) return;
 
@@ -364,7 +407,14 @@ export default function ExerciseLibrary() {
 
       <Pressable
         style={styles.createButton}
-        onPress={() => setShowForm(!showForm)}
+        disabled={saving}
+        onPress={() => {
+          if (showForm) {
+            handleCancelExerciseForm();
+          } else {
+            setShowForm(true);
+          }
+        }}
       >
         <Text style={styles.createButtonText}>
           {showForm ? "CANCEL" : "+ CREATE EXERCISE"}
@@ -466,7 +516,15 @@ export default function ExerciseLibrary() {
                 Instructions: {exercise.instructions}
               </Text>
             )}
-
+            <Pressable
+              style={styles.editExerciseButton}
+              onPress={() => handleEditExercise(exercise)}
+              disabled={saving}
+              accessibilityRole="button"
+              accessibilityLabel={`Edit ${exercise.name}`}
+            >
+              <Text style={styles.editExerciseButtonText}>EDIT EXERCISE</Text>
+            </Pressable>
             <Pressable
               style={[
                 styles.videoButton,
@@ -690,5 +748,21 @@ const styles = StyleSheet.create({
     width: "100%",
     height: 300,
     backgroundColor: "#000000",
+  },
+  editExerciseButton: {
+    borderWidth: 1,
+    borderColor: "#41e6b4",
+    borderRadius: 8,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    marginTop: 16,
+    alignItems: "center",
+  },
+
+  editExerciseButtonText: {
+    color: "#41e6b4",
+    fontSize: 13,
+    fontWeight: "bold",
+    letterSpacing: 1,
   },
 });
