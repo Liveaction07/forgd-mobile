@@ -18,6 +18,10 @@ type Completion = {
   completed_at: string;
   notes: string | null;
   session_id: string | null;
+  program_name_snapshot: string;
+  workout_title_snapshot: string;
+  week_number_snapshot: number;
+  day_number_snapshot: number;
 };
 
 type WorkoutDay = {
@@ -115,7 +119,9 @@ export default function CoachAthleteHistory() {
 
       const { data: completionData, error: completionError } = await supabase
         .from("workout_completions")
-        .select("id, workout_day_id, completed_at, notes, session_id")
+        .select(
+          "id, workout_day_id, completed_at, notes, session_id, program_name_snapshot, workout_title_snapshot, week_number_snapshot, day_number_snapshot",
+        )
         .eq("athlete_id", athleteId)
         .in("assignment_id", assignmentIds)
         .order("completed_at", { ascending: false })
@@ -215,16 +221,18 @@ export default function CoachAthleteHistory() {
 
           return (
             <View key={completion.id} style={styles.historyCard}>
-              {day && (
-                <Text style={styles.dayLabel}>
-                  WEEK {day.week_number} · DAY {day.day_number}
-                </Text>
-              )}
-
-              <Text style={styles.workoutTitle}>
-                {day?.title || "Workout details unavailable"}
+              <Text style={styles.dayLabel}>
+                {completion.program_name_snapshot}
               </Text>
 
+              <Text style={styles.dayLabel}>
+                WEEK {completion.week_number_snapshot} · DAY{" "}
+                {completion.day_number_snapshot}
+              </Text>
+
+              <Text style={styles.workoutTitle}>
+                {completion.workout_title_snapshot}
+              </Text>
               <Text style={styles.date}>
                 {new Date(completion.completed_at).toLocaleString()}
               </Text>
