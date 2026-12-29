@@ -1,22 +1,23 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
-    ActivityIndicator,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
 
+import CompletedSetHistory from "../../components/CompletedSetHistory";
 import { useAuth } from "../../contexts/AuthContext";
 import { supabase } from "../../lib/supabase";
-
 type Completion = {
   id: string;
   workout_day_id: string;
   completed_at: string;
   notes: string | null;
+  session_id: string | null;
 };
 
 type WorkoutDay = {
@@ -114,7 +115,7 @@ export default function CoachAthleteHistory() {
 
       const { data: completionData, error: completionError } = await supabase
         .from("workout_completions")
-        .select("id, workout_day_id, completed_at, notes")
+        .select("id, workout_day_id, completed_at, notes, session_id")
         .eq("athlete_id", athleteId)
         .in("assignment_id", assignmentIds)
         .order("completed_at", { ascending: false })
@@ -233,6 +234,9 @@ export default function CoachAthleteHistory() {
               <Text style={styles.notes}>
                 {completion.notes || "No notes for this completion."}
               </Text>
+              {completion.session_id && (
+                <CompletedSetHistory sessionId={completion.session_id} />
+              )}
             </View>
           );
         })

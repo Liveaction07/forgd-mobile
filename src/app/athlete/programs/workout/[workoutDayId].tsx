@@ -13,9 +13,9 @@ import {
 } from "react-native";
 
 import { useVideoPlayer, VideoView } from "expo-video";
+import CompletedSetHistory from "../../../../components/CompletedSetHistory";
 import { useAuth } from "../../../../contexts/AuthContext";
 import { supabase } from "../../../../lib/supabase";
-
 type WorkoutDay = {
   id: string;
   program_id: string;
@@ -28,6 +28,7 @@ type WorkoutCompletion = {
   id: string;
   notes: string | null;
   completed_at: string;
+  session_id: string | null;
 };
 type WorkoutSession = {
   id: string;
@@ -520,7 +521,7 @@ export default function AthleteWorkoutDay() {
       // Load this athlete's previous completions for this workout.
       const { data: completionData, error: historyError } = await supabase
         .from("workout_completions")
-        .select("id, notes, completed_at")
+        .select("id, notes, completed_at, session_id")
         .eq("athlete_id", user.id)
         .eq("workout_day_id", workoutDayId)
         .order("completed_at", { ascending: false })
@@ -889,6 +890,9 @@ export default function AthleteWorkoutDay() {
               <Text style={styles.historyNotes}>
                 {completion.notes || "No notes for this completion."}
               </Text>
+              {completion.session_id && (
+                <CompletedSetHistory sessionId={completion.session_id} />
+              )}
             </View>
           ))
         )}
