@@ -14,6 +14,7 @@ import { supabase } from "../../lib/supabase";
 
 type AthleteProfile = {
   id: string;
+  relationship_id: string;
   full_name: string | null;
   status: string;
   primary_goal: string | null;
@@ -58,7 +59,7 @@ export default function CoachAthleteProfile() {
         // Verify the coach has an active connection
         const { data: relationship, error: relationshipError } = await supabase
           .from("coach_athletes")
-          .select("athlete_id, status")
+          .select("id,athlete_id, status")
           .eq("coach_id", user.id)
           .eq("athlete_id", athleteId)
           .eq("status", "active")
@@ -98,6 +99,7 @@ export default function CoachAthleteProfile() {
         if (active) {
           setAthlete({
             id: profile.id,
+            relationship_id: relationship.id,
             full_name: profile.full_name,
             status: relationship.status,
 
@@ -172,7 +174,21 @@ export default function CoachAthleteProfile() {
 
         <Text style={styles.status}>{athlete.status.toUpperCase()}</Text>
       </View>
+      <Pressable
+        style={[styles.featureCard, { marginTop: 20 }]}
+        onPress={() =>
+          router.push({
+            pathname: "/chat/[relationshipId]",
+            params: { relationshipId: athlete.relationship_id },
+          })
+        }
+        accessibilityRole="button"
+        accessibilityLabel={`Message ${athlete.full_name || "athlete"}`}
+      >
+        <Text style={styles.featureTitle}>MESSAGE ATHLETE</Text>
 
+        <Text style={styles.featureSubtitle}>Open your conversation →</Text>
+      </Pressable>
       <Text style={styles.sectionTitle}>ATHLETE INFORMATION</Text>
 
       <View style={styles.infoCard}>

@@ -68,7 +68,41 @@ export default function AthleteDashboard() {
       loadCoaches();
     }, [loadCoaches]),
   );
+  const openCoachChat = async (coachId: string) => {
+    if (!user?.id) {
+      Alert.alert("Unable to Open Chat", "Please sign in again.");
+      return;
+    }
 
+    try {
+      const { data: relationship, error } = await supabase
+        .from("coach_athletes")
+        .select("id")
+        .eq("athlete_id", user.id)
+        .eq("coach_id", coachId)
+        .eq("status", "active")
+        .maybeSingle();
+
+      if (error) throw error;
+
+      if (!relationship) {
+        Alert.alert(
+          "Unable to Open Chat",
+          "Your active connection with this coach could not be found.",
+        );
+        return;
+      }
+
+      router.push({
+        pathname: "/chat/[relationshipId]",
+        params: { relationshipId: relationship.id },
+      });
+    } catch (error) {
+      console.error("Open coach chat error:", error);
+
+      Alert.alert("Unable to Open Chat", "Please try again.");
+    }
+  };
   // Existing logout functionality
   async function handleLogout() {
     try {
@@ -184,6 +218,14 @@ export default function AthleteDashboard() {
               </Text>
 
               <Text style={styles.coachStatus}>CONNECTED</Text>
+
+              <Pressable
+                onPress={() => openCoachChat(coach.coach_id)}
+                accessibilityRole="button"
+                accessibilityLabel={`Message ${coach.full_name || "coach"}`}
+              >
+                <Text style={styles.retryText}>MESSAGE COACH</Text>
+              </Pressable>
             </View>
           ))
         )}
