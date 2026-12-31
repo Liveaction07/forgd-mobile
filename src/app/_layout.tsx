@@ -1,12 +1,8 @@
-
-import { Stack, ThemeProvider, DarkTheme } from "expo-router";
+import { DarkTheme, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 
-import {
-  AuthProvider,
-  useAuth,
-} from "../contexts/AuthContext";
+import { AuthProvider, useAuth } from "../contexts/AuthContext";
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -19,11 +15,9 @@ function AppNavigator() {
   // Temporary role identification from Supabase metadata.
   const accountType = user?.user_metadata?.account_type;
 
-  const isAthlete =
-    isAuthenticated && accountType === "athlete";
+  const isAthlete = isAuthenticated && accountType === "athlete";
 
-  const isCoach =
-    isAuthenticated && accountType === "coach";
+  const isCoach = isAuthenticated && accountType === "coach";
 
   useEffect(() => {
     if (!loading) {

@@ -1,16 +1,16 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    KeyboardAvoidingView,
-    Platform,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 
 import { useAuth } from "../../contexts/AuthContext";
@@ -78,8 +78,30 @@ export default function ConversationScreen() {
 
       if (error) throw error;
 
-      setMessages(data ?? []);
+      const loadedMessages = data ?? [];
+
+      setMessages(loadedMessages);
       setErrorMessage("");
+
+      // Record the newest message this user has loaded.
+      if (loadedMessages.length > 0) {
+        const latestMessage = loadedMessages[loadedMessages.length - 1];
+
+        const { error: receiptError } = await supabase
+          .from("chat_read_receipts")
+          .upsert(
+            {
+              relationship_id: relationshipId,
+              user_id: user.id,
+              last_read_at: latestMessage.created_at,
+            },
+            { onConflict: "relationship_id,user_id" },
+          );
+
+        if (receiptError) {
+          console.error("Save chat read receipt error:", receiptError);
+        }
+      }
     } catch (error) {
       console.error("Load conversation error:", error);
       setErrorMessage("Unable to load this conversation.");
