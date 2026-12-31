@@ -179,7 +179,10 @@ export default function CoachAthleteProfile() {
         onPress={() =>
           router.push({
             pathname: "/chat/[relationshipId]",
-            params: { relationshipId: athlete.relationship_id },
+            params: {
+              relationshipId: athlete.relationship_id,
+              otherPersonName: athlete.full_name || "Athlete",
+            },
           })
         }
         accessibilityRole="button"

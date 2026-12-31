@@ -25,8 +25,9 @@ type ChatMessage = {
 
 export default function ConversationScreen() {
   const router = useRouter();
-  const { relationshipId } = useLocalSearchParams<{
+  const { relationshipId, otherPersonName } = useLocalSearchParams<{
     relationshipId: string;
+    otherPersonName?: string;
   }>();
 
   const { user, loading: authLoading } = useAuth();
@@ -190,7 +191,7 @@ export default function ConversationScreen() {
                 ]}
               >
                 <Text style={styles.senderLabel}>
-                  {isMine ? "YOU" : "THEM"}
+                  {isMine ? "YOU" : otherPersonName || "THEM"}
                 </Text>
 
                 <Text style={styles.messageText}>{message.body}</Text>

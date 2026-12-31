@@ -95,7 +95,12 @@ export default function AthleteDashboard() {
 
       router.push({
         pathname: "/chat/[relationshipId]",
-        params: { relationshipId: relationship.id },
+        params: {
+          relationshipId: relationship.id,
+          otherPersonName:
+            coaches.find((coach) => coach.coach_id === coachId)?.full_name ||
+            "Coach",
+        },
       });
     } catch (error) {
       console.error("Open coach chat error:", error);
